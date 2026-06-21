@@ -93,12 +93,6 @@ Useful optional keys:
 streamlit run app/streamlit_app.py
 ```
 
-## Deploy To Streamlit Community Cloud
-
-- Main file path: app/streamlit_app.py
-- Add secrets in Streamlit App Settings -> Secrets (do not upload .env)
-- See full guide: [docs/streamlit_community_cloud_deploy.md](docs/streamlit_community_cloud_deploy.md)
-
 ## Output Artifacts
 
 Artifacts are written directly under `outputs/` with a run timestamp suffix:
@@ -125,9 +119,3 @@ Use `OUTPUT_KEEP_RUNS` to keep the last N recent runs.
 ```bash
 pytest -q
 ```
-
-## Notes
-
-- Bing search tool is removed; ingestion is DDG + RSS only.
-- HTML artifact output is removed; export is PDF + CSV only.
-- If GROQ_API_KEY is missing, the app still runs with deterministic fallback logic.

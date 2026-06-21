@@ -212,7 +212,7 @@ def create_newsletter(state: AgentState) -> AgentState:
     selected = state.get("selected_articles", [])
     enriched_selected = enrich_articles_with_content(
         selected,
-        max_articles=int(os.getenv("ARTICLE_FETCH_MAX", "8")),
+        max_articles=int(os.getenv("ARTICLE_FETCH_MAX", "12")),
     )
 
     analyzed_selected, analysis_meta = analyze_articles_with_llm(
@@ -220,7 +220,7 @@ def create_newsletter(state: AgentState) -> AgentState:
         query=state.get("query", ""),
         date_from=state.get("date_from"),
         date_to=state.get("date_to"),
-        max_articles=int(os.getenv("LLM_ANALYSIS_MAX", "8")),
+        max_articles=int(os.getenv("LLM_ANALYSIS_MAX", "12")),
     )
     analyzed_selected = sorted(
         analyzed_selected,

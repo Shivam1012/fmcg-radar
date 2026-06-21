@@ -56,26 +56,36 @@ def _section_bucket(rec: Dict[str, Any]) -> str:
 
 def _render_deal_markdown(rec: Dict[str, Any], source_tag: str) -> List[str]:
     title = rec.get("title", "Untitled")
-    summary = rec.get("editorial_summary") or _brief(rec.get("snippet", ""), 320)
+    summary = rec.get("editorial_summary") or _brief(rec.get("snippet", ""), 650)
     why = rec.get("editorial_why_it_matters") or "Strategic implications for FMCG category positioning and capital allocation."
-    primary_fact = rec.get("editorial_primary_fact") or _brief(rec.get("snippet", ""), 200)
+    primary_fact = rec.get("editorial_primary_fact") or _brief(rec.get("snippet", ""), 280)
     deal_type = rec.get("deal_type", "Other")
     status = rec.get("deal_status", "Reported")
     value = rec.get("deal_value", "Undisclosed")
     published_at = rec.get("published_at", "n/a")
     source_domain = rec.get("source_domain", "unknown")
+    companies = rec.get("companies_mentioned", []) or []
+    companies_line = ", ".join(str(c) for c in companies[:6]) if companies else "Not explicitly listed"
+    verification_reason = _brief(str(rec.get("verification_reason", "llm_verified")), 180)
+    key_points = rec.get("key_points", []) or []
+    key_points_text = " | ".join(_brief(str(point), 140) for point in key_points[:3])
 
-    return [
+    lines = [
         f"### {title} {source_tag}",
         f"{summary}",
         f"- Why it matters: {why}",
         f"- Primary fact: {primary_fact}",
+        f"- Companies mentioned: {companies_line}",
         f"- Type/Status/Value: {deal_type} / {status} / {value}",
         f"- Money involved: {value}",
+        f"- Verification note: {verification_reason}",
         f"- Reported on/Source: {published_at} / {source_domain}",
         f"- Source reference: {source_tag}",
-        "",
     ]
+    if key_points_text:
+        lines.append(f"- Supporting points: {key_points_text}")
+    lines.append("")
+    return lines
 
 
 def _groq_refine_newsletter(
@@ -116,13 +126,13 @@ def _groq_refine_newsletter(
             "   - ## 03 Brand and Category Bets\n"
             "   - ## 04 Capital and Strategy Watch\n"
             "   - ## Source Appendix\n"
-            "2) For each deal, write 2-4 original sentences in natural prose.\n"
+            "2) For each deal, write 4-6 original sentences in natural prose.\n"
             "3) Do not include raw URLs inside deal body paragraphs.\n"
             "4) Each deal heading must include its citation tag [Sx], and keep Source reference: [Sx] in body with full links only in Source Appendix.\n"
             "5) Remove generic metadata bullets and repetitive phrasing.\n"
             "6) If fewer than 3 genuine deals exist, state that explicitly in Executive Summary.\n"
             "7) Preserve all monetary facts exactly as provided; never remove value mentions.\n"
-            f"8) Target length: {'320-520' if one_page_mode else '450-750'} words.\n\n"
+            f"8) Target length: {'420-700' if one_page_mode else '900-1500'} words.\n\n"
             f"Query: {query}\n"
             f"Required week line: {week_line}\n"
             f"Required time period: {time_period}\n\n"
@@ -198,13 +208,13 @@ def build_newsletter(
             },
         )
 
-    one_page_mode = os.getenv("NEWSLETTER_ONE_PAGE_MODE", "true").strip().lower() in {
+    one_page_mode = os.getenv("NEWSLETTER_ONE_PAGE_MODE", "false").strip().lower() in {
         "1",
         "true",
         "yes",
         "on",
     }
-    max_deals_default = 4 if one_page_mode else 6
+    max_deals_default = 6 if one_page_mode else 12
     max_deals = max(2, int(os.getenv("NEWSLETTER_MAX_DEALS", str(max_deals_default))))
 
     top = sorted(records, key=lambda r: r.get("final_rank_score", 0.0), reverse=True)[:max_deals]
@@ -212,12 +222,21 @@ def build_newsletter(
 
     headline = top[0]
     rest = top[1:]
-    portfolio = [r for r in rest if _section_bucket(r) == "portfolio"][:2]
-    brand_bets = [r for r in rest if _section_bucket(r) == "brand"][:3]
+    portfolio = [r for r in rest if _section_bucket(r) == "portfolio"][:4]
+    brand_bets = [r for r in rest if _section_bucket(r) == "brand"][:6]
     if not portfolio and rest:
         portfolio = rest[:1]
     if not brand_bets and len(rest) > len(portfolio):
         brand_bets = rest[len(portfolio) : len(portfolio) + 1]
+
+    used_ids = {
+        headline.get("url", "") + headline.get("title", ""),
+        *{r.get("url", "") + r.get("title", "") for r in portfolio},
+        *{r.get("url", "") + r.get("title", "") for r in brand_bets},
+    }
+    additional_deals = [
+        r for r in top if (r.get("url", "") + r.get("title", "")) not in used_ids
+    ]
 
     source_map: Dict[str, str] = {}
     source_rows: List[str] = []
@@ -270,6 +289,20 @@ def build_newsletter(
             "## 04 Capital and Strategy Watch",
             "Capital deployment is concentrated in higher-conviction transactions rather than broad deal volume, with strategy shifts clustered in portfolio and category priorities.",
             "",
+            "### Additional Verified Deals",
+        ]
+    )
+
+    if additional_deals:
+        for rec in additional_deals:
+            tag = source_map.get(rec.get("url", "") + rec.get("title", ""), "[S?]")
+            lines.extend(_render_deal_markdown(rec, tag))
+    else:
+        lines.append("No additional verified deals beyond the lead sections this week.")
+        lines.append("")
+
+    lines.extend(
+        [
             "## Source Appendix",
             *source_rows,
         ]

@@ -148,6 +148,7 @@ def _write_text_pdf(path: Path, text: str) -> None:
         fontSize=20,
         leading=24,
         spaceAfter=10,
+        alignment=1,
         textColor=colors.HexColor("#0f2d52"),
     )
     h2_style = ParagraphStyle(
