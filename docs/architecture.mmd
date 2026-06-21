@@ -1,0 +1,18 @@
+flowchart TD
+    A[Streamlit UI] --> B[LangGraph Pipeline]
+    B --> C1[DuckDuckGo Search]
+    B --> C2[RSS Search]
+    C1 --> D[Raw News Records]
+    C2 --> D
+    D --> E[Dedup Tool]
+    E --> F[Relevance Tool]
+    F --> G[Credibility Tool]
+    G --> H[Article Fetch + Key Points]
+    H --> I[LLM Deal Verification]
+    I --> J{Hard Quality Gates}
+    J -->|Current + Real Deal + Known Type| K[Newsletter Drafting]
+    J -->|Dropped| X[Warnings + Filter Stats]
+    K --> L[Export Tool]
+    L --> M[newsletter_timestamp.pdf]
+    L --> N[processed_data_timestamp.csv]
+    L --> R[Retention Cleanup keep last N runs]
